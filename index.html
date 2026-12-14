@@ -1,0 +1,3320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Workout Calendar</title>
+  <!-- Inline SVG App Icon (works 100% offline) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2309090b'/%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%2318181b' stroke='%236366f1' stroke-width='2.5'/%3E%3Cpath d='M20 14v8M44 14v8M14 26h36' stroke='%236366f1' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='38' r='4' fill='%23f43f5e'/%3E%3Ccircle cx='40' cy='38' r='4' fill='%233b82f6'/%3E%3Ccircle cx='24' cy='48' r='4' fill='%23f59e0b'/%3E%3Ccircle cx='40' cy='48' r='4' fill='%23a855f7'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2309090b'/%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%2318181b' stroke='%236366f1' stroke-width='2.5'/%3E%3Cpath d='M20 14v8M44 14v8M14 26h36' stroke='%236366f1' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='38' r='4' fill='%23f43f5e'/%3E%3Ccircle cx='40' cy='38' r='4' fill='%233b82f6'/%3E%3Ccircle cx='24' cy='48' r='4' fill='%23f59e0b'/%3E%3Ccircle cx='40' cy='48' r='4' fill='%23a855f7'/%3E%3C/svg%3E" />
+
+  <style>
+    /* ============================================================
+       Design Tokens & Android-First Base Reset (Zero Dependencies)
+       ============================================================ */
+    :root {
+      --bg-app: #09090b;
+      --bg-surface: #121215;
+      --bg-elevated: #18181b;
+      --bg-input: #0e0e11;
+      --border: #27272a;
+      --border-subtle: #1e1e22;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+
+      --chest: #f43f5e;
+      --chest-bg: rgba(244, 63, 94, 0.16);
+      --chest-border: rgba(244, 63, 94, 0.42);
+
+      --back: #3b82f6;
+      --back-bg: rgba(59, 130, 246, 0.16);
+      --back-border: rgba(59, 130, 246, 0.42);
+
+      --legs: #f59e0b;
+      --legs-bg: rgba(245, 158, 11, 0.16);
+      --legs-border: rgba(245, 158, 11, 0.42);
+
+      --full-body: #a855f7;
+      --full-body-bg: rgba(168, 85, 247, 0.16);
+      --full-body-border: rgba(168, 85, 247, 0.42);
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 24px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: contain;
+      touch-action: manipulation;
+      min-height: 100dvh;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: calc(82px + var(--safe-bottom));
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+      touch-action: manipulation;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    /* ============================================================
+       Header & Monthly Summary
+       ============================================================ */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(9, 9, 11, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding-top: var(--safe-top);
+    }
+
+    .header-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #6366f1, #9333ea);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(99, 102, 241, 0.25);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Unit Segmented Control */
+    .unit-toggle {
+      display: inline-flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+    }
+
+    .unit-btn {
+      min-width: 42px;
+      min-height: 38px;
+      padding: 0 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border-radius: 9px;
+      color: var(--text-secondary);
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .unit-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Backup Button & Popover */
+    .backup-wrap {
+      position: relative;
+    }
+
+    .icon-pill-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .icon-pill-btn:active {
+      transform: scale(0.96);
+      background: #27272a;
+    }
+
+    .backup-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: 210px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 40;
+    }
+
+    .backup-menu.open {
+      display: flex;
+    }
+
+    .backup-menu-item {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: left;
+      transition: background 0.15s;
+    }
+
+    .backup-menu-item:hover,
+    .backup-menu-item:active {
+      background: #27272a;
+    }
+
+    /* Monthly Summary Strip */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 640px) {
+      .summary-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    .summary-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .summary-card.total-card {
+      grid-column: span 2;
+    }
+
+    @media (min-width: 640px) {
+      .summary-card.total-card {
+        grid-column: span 1;
+      }
+    }
+
+    .summary-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .dot-chest { background: var(--chest); }
+    .dot-back { background: var(--back); }
+    .dot-legs { background: var(--legs); }
+    .dot-full_body { background: var(--full-body); }
+
+    .summary-val {
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+
+    .val-chest { color: #fb7185; }
+    .val-back { color: #60a5fa; }
+    .val-legs { color: #fbbf24; }
+    .val-full_body { color: #c084fc; }
+
+    /* ============================================================
+       Main Calendar Card
+       ============================================================ */
+    .main-wrap {
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .calendar-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .calendar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .month-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-today {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-today:active {
+      transform: scale(0.96);
+      background: #27272a;
+    }
+
+    .nav-arrows {
+      display: inline-flex;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2px;
+    }
+
+    .nav-arrow-btn {
+      width: 42px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-arrow-btn:active {
+      background: #27272a;
+      color: #fff;
+    }
+
+    .weekdays-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 9, 11, 0.55);
+      text-align: center;
+    }
+
+    .weekday-cell {
+      padding: 10px 2px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      user-select: none;
+    }
+
+    .day-cell {
+      min-height: 76px;
+      padding: 6px;
+      border-right: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: stretch;
+      text-align: left;
+      background: transparent;
+      transition: background 0.12s;
+    }
+
+    @media (min-width: 640px) {
+      .day-cell {
+        min-height: 104px;
+        padding: 10px;
+      }
+    }
+
+    .day-cell:nth-child(7n) {
+      border-right: none;
+    }
+
+    .day-cell.empty {
+      background: rgba(9, 9, 11, 0.45);
+      pointer-events: none;
+    }
+
+    .day-cell:not(.empty):active {
+      background: rgba(99, 102, 241, 0.14);
+    }
+
+    .day-cell.selected {
+      background: rgba(99, 102, 241, 0.12);
+      box-shadow: inset 0 0 0 1.5px rgba(99, 102, 241, 0.6);
+    }
+
+    .day-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px;
+    }
+
+    .day-num {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #d4d4d8;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+    }
+
+    .day-num.today {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(99, 102, 241, 0.45);
+    }
+
+    .day-count {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 5px;
+    }
+
+    .day-badge-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .day-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 6px;
+      border-radius: 7px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .day-badge-label {
+      display: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 640px) {
+      .day-badge-label {
+        display: inline;
+      }
+    }
+
+    .badge-chest { background: var(--chest-bg); color: #fda4af; border: 1px solid var(--chest-border); }
+    .badge-back { background: var(--back-bg); color: #93c5fd; border: 1px solid var(--back-border); }
+    .badge-legs { background: var(--legs-bg); color: #fcd34d; border: 1px solid var(--legs-border); }
+    .badge-full_body { background: var(--full-body-bg); color: #d8b4fe; border: 1px solid var(--full-body-border); }
+
+    .swipe-hint {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    /* ============================================================
+       Android Bottom-Sheet Modal
+       ============================================================ */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    @media (min-width: 640px) {
+      .modal-overlay {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      max-width: 580px;
+      max-height: 92dvh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateY(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-overlay.open .bottom-sheet {
+      transform: translateY(0);
+    }
+
+    @media (min-width: 640px) {
+      .bottom-sheet {
+        border-bottom: 1px solid var(--border);
+        border-radius: var(--radius-xl);
+        transform: translateY(24px) scale(0.98);
+      }
+      .modal-overlay.open .bottom-sheet {
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .sheet-handle-bar {
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 4px;
+      background: var(--bg-surface);
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: #3f3f46;
+    }
+
+    @media (min-width: 640px) {
+      .sheet-handle-bar {
+        display: none;
+      }
+    }
+
+    .sheet-header {
+      padding: 10px 16px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-surface);
+      flex-shrink: 0;
+    }
+
+    .sheet-kicker {
+      margin: 0;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #818cf8;
+    }
+
+    .sheet-title {
+      margin: 2px 0 0;
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+
+    .btn-close {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-close:active {
+      background: #27272a;
+      color: #fff;
+    }
+
+    .sheet-body {
+      padding: 16px 16px calc(24px + var(--safe-bottom));
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+    }
+
+    /* Section Labels */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-secondary);
+    }
+
+    .btn-clear-day {
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: 9px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #fb7185;
+      background: rgba(244, 63, 94, 0.1);
+    }
+
+    .btn-clear-day.confirming {
+      background: #e11d48;
+      color: #fff;
+    }
+
+    /* Step 1: Workout Type Pills */
+    .type-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 480px) {
+      .type-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .type-pill {
+      min-height: 52px;
+      padding: 10px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .type-pill:active {
+      transform: scale(0.97);
+    }
+
+    .type-pill.active-chest { background: var(--chest-bg); border-color: var(--chest); }
+    .type-pill.active-back { background: var(--back-bg); border-color: var(--back); }
+    .type-pill.active-legs { background: var(--legs-bg); border-color: var(--legs); }
+    .type-pill.active-full_body { background: var(--full-body-bg); border-color: var(--full-body); }
+
+    /* Step 2: Add Exercise Form */
+    .form-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .field-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 12px;
+      border-radius: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+    }
+
+    .weight-wrap {
+      position: relative;
+    }
+
+    .weight-wrap .text-input {
+      padding-right: 44px;
+    }
+
+    .weight-suffix {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .unit-inline-link {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #818cf8;
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.92rem;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(99, 102, 241, 0.28);
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-primary:active {
+      background: var(--accent-hover);
+      transform: scale(0.98);
+    }
+
+    .empty-prompt {
+      text-align: center;
+      padding: 20px 14px;
+      border-radius: 14px;
+      border: 1px dashed var(--border);
+      background: rgba(24, 24, 27, 0.45);
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    /* ============================================================
+       Grouped Exercise Cards & Nested Sets Table
+       ============================================================ */
+    .exercises-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .exercise-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .exercise-card-head {
+      padding: 10px 12px;
+      background: rgba(9, 9, 11, 0.45);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .exercise-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .exercise-name {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .exercise-set-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .card-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .icon-action-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+
+    .icon-action-btn:active {
+      background: #27272a;
+      color: #fff;
+    }
+
+    .icon-action-btn.danger:active {
+      background: rgba(244, 63, 94, 0.16);
+      color: #fb7185;
+    }
+
+    .rename-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .rename-input {
+      flex: 1;
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1.5px solid var(--accent);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fff;
+      outline: none;
+    }
+
+    .btn-save-rename {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .sets-header {
+      display: grid;
+      grid-template-columns: 54px 1fr 1fr 44px;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(9, 9, 11, 0.7);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.66rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .set-row {
+      display: grid;
+      grid-template-columns: 54px 1fr 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .set-row:last-child {
+      border-bottom: none;
+    }
+
+    .set-num {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .set-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      text-align: center;
+      outline: none;
+    }
+
+    .set-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+    }
+
+    .btn-del-set {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .btn-del-set:active {
+      background: rgba(244, 63, 94, 0.16);
+      color: #fb7185;
+    }
+
+    .card-footer {
+      padding: 10px 12px;
+      background: rgba(9, 9, 11, 0.35);
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-add-set {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      color: #a5b4fc;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-add-set:active {
+      background: rgba(99, 102, 241, 0.28);
+      transform: scale(0.98);
+    }
+
+    /* ============================================================
+       Toast Notification
+       ============================================================ */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(80px + var(--safe-bottom));
+      transform: translate(-50%, 16px);
+      z-index: 70;
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #34d399;
+    }
+
+    /* ============================================================
+       Bottom Navigation Bar (Android-Style)
+       ============================================================ */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 35;
+      background: rgba(12, 12, 15, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 6px 12px calc(6px + var(--safe-bottom));
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .bottom-nav-btn {
+      flex: 1;
+      max-width: 240px;
+      min-height: 50px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      transition: background 0.15s, color 0.15s, transform 0.1s;
+    }
+
+    .bottom-nav-btn:active {
+      transform: scale(0.96);
+    }
+
+    .bottom-nav-btn.active {
+      background: var(--accent-soft);
+      color: #a5b4fc;
+    }
+
+    /* ============================================================
+       Stats & Trends Dashboard
+       ============================================================ */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .stats-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 14px 0 40px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.22);
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .filter-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-pill {
+      min-height: 38px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .filter-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .metric-switcher {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+    }
+
+    .metric-btn {
+      min-height: 40px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .metric-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .charts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .chart-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .chart-card-head {
+      padding: 14px 14px 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .chart-title-wrap {
+      min-width: 0;
+    }
+
+    .chart-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .chart-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .chart-session-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .chart-metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 0 14px 12px;
+    }
+
+    .chart-metric-pill {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .chart-metric-k {
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .chart-metric-v {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .delta-pos { color: #34d399; }
+    .delta-neg { color: #fb7185; }
+    .delta-neutral { color: var(--text-secondary); }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 14px 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .chart-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line-solid {
+      width: 14px;
+      height: 3px;
+      border-radius: 99px;
+      background: #818cf8;
+    }
+
+    .legend-line-dashed {
+      width: 14px;
+      height: 0;
+      border-top: 2.5px dashed #34d399;
+    }
+
+    .chart-svg-wrap {
+      padding: 0 6px 4px;
+    }
+
+    .chart-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .chart-hit-target {
+      cursor: pointer;
+    }
+
+    .chart-single-hint {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 14px 10px;
+    }
+
+    .session-inspector {
+      background: rgba(9, 9, 11, 0.55);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inspector-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.76rem;
+    }
+
+    .inspector-date {
+      font-weight: 800;
+      color: #a5b4fc;
+    }
+
+    .inspector-stats {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .inspector-sets {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .empty-stats-card {
+      background: var(--bg-surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-lg);
+      padding: 32px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .empty-stats-card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      max-width: 300px;
+      line-height: 1.5;
+    }
+
+    .btn-go-calendar {
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Sticky Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Workout Calendar</h1>
+            <p class="brand-sub">Tap a date to log sets &bull; 100% offline</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <!-- Unit Toggle -->
+          <div class="unit-toggle" role="group" aria-label="Weight unit">
+            <button id="global-unit-kg" type="button" class="unit-btn">kg</button>
+            <button id="global-unit-lbs" type="button" class="unit-btn">lbs</button>
+          </div>
+
+          <!-- Backup Menu -->
+          <div class="backup-wrap">
+            <button id="btn-backup-menu" type="button" class="icon-pill-btn" aria-haspopup="true" aria-expanded="false" aria-label="Backup and restore">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Backup</span>
+            </button>
+            <div id="backup-menu" class="backup-menu" role="menu">
+              <button id="btn-export-json" type="button" class="backup-menu-item" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Export Backup (.json)
+              </button>
+              <button id="btn-import-json" type="button" class="backup-menu-item" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                Import Backup (.json)
+              </button>
+            </div>
+            <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Bar -->
+      <div id="monthly-summary-bar" class="summary-grid" aria-label="Monthly workout summary">
+        <div class="summary-card total-card">
+          <span class="summary-label">Workout Days</span>
+          <span id="summary-total" class="summary-val">0</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label"><span class="dot dot-chest"></span>Chest</span>
+          <span id="summary-chest" class="summary-val val-chest">0</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label"><span class="dot dot-back"></span>Back</span>
+          <span id="summary-back" class="summary-val val-back">0</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label"><span class="dot dot-legs"></span>Legs</span>
+          <span id="summary-legs" class="summary-val val-legs">0</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label"><span class="dot dot-full_body"></span>Full Body</span>
+          <span id="summary-full_body" class="summary-val val-full_body">0</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Calendar -->
+  <main id="calendar-view" class="main-wrap">
+    <section id="calendar-card" class="calendar-card" aria-label="Monthly workout calendar">
+      <div class="calendar-nav">
+        <h2 id="calendar-month-year" class="month-title"></h2>
+        <div class="nav-controls">
+          <button id="btn-today" type="button" class="btn-today">Today</button>
+          <div class="nav-arrows">
+            <button id="btn-prev-month" type="button" class="nav-arrow-btn" aria-label="Previous month">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <button id="btn-next-month" type="button" class="nav-arrow-btn" aria-label="Next month">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="weekdays-row" aria-hidden="true">
+        <div class="weekday-cell">Mon</div>
+        <div class="weekday-cell">Tue</div>
+        <div class="weekday-cell">Wed</div>
+        <div class="weekday-cell">Thu</div>
+        <div class="weekday-cell">Fri</div>
+        <div class="weekday-cell">Sat</div>
+        <div class="weekday-cell">Sun</div>
+      </div>
+
+      <div id="calendar-grid" class="calendar-grid"></div>
+    </section>
+    <p class="swipe-hint">Swipe left or right on the calendar to switch months</p>
+  </main>
+
+  <!-- Stats & Trends Dashboard -->
+  <main id="stats-view" class="main-wrap hidden" aria-label="Statistics and trends">
+    <!-- Overview KPIs -->
+    <section class="kpi-grid" aria-label="Overall workout statistics">
+      <div class="kpi-card">
+        <span class="kpi-label">Workouts</span>
+        <span id="kpi-workouts" class="kpi-value">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Exercises</span>
+        <span id="kpi-exercises" class="kpi-value">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Total Sets</span>
+        <span id="kpi-sets" class="kpi-value">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Total Volume</span>
+        <span id="kpi-volume" class="kpi-value">0 kg</span>
+      </div>
+    </section>
+
+    <!-- Search, Category Filter & Metric Switcher -->
+    <section class="stats-controls">
+      <div class="search-wrap">
+        <svg class="search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="stats-search" type="search" placeholder="Search exercise charts..." autocomplete="off" class="search-input" />
+      </div>
+
+      <div id="stats-category-pills" class="filter-pills" role="group" aria-label="Filter by workout category">
+        <button type="button" class="filter-pill active" data-cat="all">All</button>
+        <button type="button" class="filter-pill" data-cat="chest"><span class="dot dot-chest"></span>Chest</button>
+        <button type="button" class="filter-pill" data-cat="back"><span class="dot dot-back"></span>Back</button>
+        <button type="button" class="filter-pill" data-cat="legs"><span class="dot dot-legs"></span>Legs</button>
+        <button type="button" class="filter-pill" data-cat="full_body"><span class="dot dot-full_body"></span>Full Body</button>
+      </div>
+
+      <div id="stats-metric-switcher" class="metric-switcher" role="group" aria-label="Chart metric">
+        <button type="button" class="metric-btn active" data-metric="weight_reps">Weight &amp; Reps</button>
+        <button type="button" class="metric-btn" data-metric="e1rm">Est. 1RM</button>
+        <button type="button" class="metric-btn" data-metric="volume">Volume</button>
+      </div>
+    </section>
+
+    <!-- Per-Exercise Chart Cards -->
+    <section id="stats-charts-container" class="charts-list"></section>
+  </main>
+
+  <!-- Fixed Android-Style Bottom Navigation Bar -->
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <button id="nav-calendar" type="button" class="bottom-nav-btn active" aria-current="page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+      <span>Calendar</span>
+    </button>
+    <button id="nav-stats" type="button" class="bottom-nav-btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+      </svg>
+      <span>Stats &amp; Trends</span>
+    </button>
+  </nav>
+
+  <!-- Android Bottom-Sheet Day Editor -->
+  <div id="workout-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-date-title">
+    <div class="bottom-sheet" id="bottom-sheet">
+      <div class="sheet-handle-bar"><div class="sheet-handle"></div></div>
+
+      <div class="sheet-header">
+        <div>
+          <p class="sheet-kicker">Workout Log</p>
+          <h3 id="modal-date-title" class="sheet-title"></h3>
+        </div>
+        <button id="btn-close-modal" type="button" class="btn-close" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-body" id="sheet-body">
+        <!-- Step 1: Workout Type -->
+        <div>
+          <div class="section-head">
+            <span class="section-label">1. Workout Type</span>
+            <button id="btn-clear-day" type="button" class="btn-clear-day hidden">Clear Day</button>
+          </div>
+          <div class="type-grid">
+            <button type="button" class="type-pill" data-type="chest">
+              <span class="dot dot-chest"></span><span>Chest</span>
+            </button>
+            <button type="button" class="type-pill" data-type="back">
+              <span class="dot dot-back"></span><span>Back</span>
+            </button>
+            <button type="button" class="type-pill" data-type="legs">
+              <span class="dot dot-legs"></span><span>Legs</span>
+            </button>
+            <button type="button" class="type-pill" data-type="full_body">
+              <span class="dot dot-full_body"></span><span>Full Body</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Add Exercise Form -->
+        <form id="exercise-form" class="form-box hidden" novalidate>
+          <div class="section-head" style="margin-bottom: 0;">
+            <label for="input-exercise" class="section-label">2. Add Exercise</label>
+            <span id="active-type-pill" class="day-badge"></span>
+          </div>
+
+          <div>
+            <input
+              id="input-exercise"
+              type="text"
+              list="exercise-suggestions"
+              placeholder="Exercise name (e.g. Bench Press)"
+              autocomplete="off"
+              enterkeyhint="next"
+              class="text-input"
+              required
+            />
+            <datalist id="exercise-suggestions"></datalist>
+          </div>
+
+          <div class="field-row-2">
+            <div>
+              <label for="input-reps" class="field-label">Reps</label>
+              <input
+                id="input-reps"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                placeholder="e.g. 10"
+                enterkeyhint="next"
+                class="text-input"
+                required
+              />
+            </div>
+
+            <div>
+              <div class="section-head" style="margin-bottom: 5px;">
+                <label for="input-weight" class="field-label" style="margin-bottom: 0;">Weight</label>
+                <button id="form-unit-toggle" type="button" class="unit-inline-link">kg</button>
+              </div>
+              <div class="weight-wrap">
+                <input
+                  id="input-weight"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="e.g. 60"
+                  enterkeyhint="done"
+                  class="text-input"
+                  required
+                />
+                <span id="weight-unit-suffix" class="weight-suffix">kg</span>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary">Add Exercise</button>
+        </form>
+
+        <div id="select-type-prompt" class="empty-prompt">
+          Tap a workout type above to start logging exercises and sets.
+        </div>
+
+        <!-- Logged Exercises List -->
+        <div>
+          <div class="section-head">
+            <span class="section-label">Logged Exercises</span>
+            <span id="day-exercise-summary" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">0 exercises</span>
+          </div>
+          <div id="logged-exercises-list" class="exercises-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span class="toast-dot"></span>
+    <span id="toast-message">Saved</span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. Constants & Config
+      // ============================================================
+      const STORAGE_KEYS = {
+        WORKOUTS: 'workout_calendar_entries_v1',
+        UNIT: 'workout_calendar_unit_v1',
+      };
+
+      const WORKOUT_TYPES = {
+        chest: { label: 'Chest', dotClass: 'dot-chest', badgeClass: 'badge-chest', activeClass: 'active-chest' },
+        back: { label: 'Back', dotClass: 'dot-back', badgeClass: 'badge-back', activeClass: 'active-back' },
+        legs: { label: 'Legs', dotClass: 'dot-legs', badgeClass: 'badge-legs', activeClass: 'active-legs' },
+        full_body: { label: 'Full Body', dotClass: 'dot-full_body', badgeClass: 'badge-full_body', activeClass: 'active-full_body' },
+      };
+
+      // ============================================================
+      // 2. State
+      // ============================================================
+      const today = new Date();
+      let currentYear = today.getFullYear();
+      let currentMonth = today.getMonth();
+      let selectedDateKey = null;
+      let activeWorkoutType = null;
+      let renamingExerciseId = null;
+      let clearDayConfirmPending = false;
+      let clearDayTimeout = null;
+      let toastTimeout = null;
+
+      let activeTab = 'calendar';
+      let statsMetric = 'weight_reps';
+      let statsCategory = 'all';
+      let statsSearch = '';
+      const selectedChartPoints = {};
+
+      let preferredUnit = loadUnitPreference();
+      let workoutsData = loadAndMigrateWorkouts();
+
+      // ============================================================
+      // 3. DOM References
+      // ============================================================
+      const monthlySummaryBarEl = document.getElementById('monthly-summary-bar');
+      const calendarViewEl = document.getElementById('calendar-view');
+      const statsViewEl = document.getElementById('stats-view');
+      const navCalendarBtn = document.getElementById('nav-calendar');
+      const navStatsBtn = document.getElementById('nav-stats');
+
+      const kpiWorkoutsEl = document.getElementById('kpi-workouts');
+      const kpiExercisesEl = document.getElementById('kpi-exercises');
+      const kpiSetsEl = document.getElementById('kpi-sets');
+      const kpiVolumeEl = document.getElementById('kpi-volume');
+      const statsSearchInput = document.getElementById('stats-search');
+      const statsCategoryBtns = document.querySelectorAll('#stats-category-pills .filter-pill');
+      const statsMetricBtns = document.querySelectorAll('#stats-metric-switcher .metric-btn');
+      const statsChartsContainerEl = document.getElementById('stats-charts-container');
+
+      const calendarCardEl = document.getElementById('calendar-card');
+      const calendarMonthYearEl = document.getElementById('calendar-month-year');
+      const calendarGridEl = document.getElementById('calendar-grid');
+      const btnPrevMonth = document.getElementById('btn-prev-month');
+      const btnNextMonth = document.getElementById('btn-next-month');
+      const btnToday = document.getElementById('btn-today');
+
+      const summaryTotalEl = document.getElementById('summary-total');
+      const summaryChestEl = document.getElementById('summary-chest');
+      const summaryBackEl = document.getElementById('summary-back');
+      const summaryLegsEl = document.getElementById('summary-legs');
+      const summaryFullBodyEl = document.getElementById('summary-full_body');
+
+      const globalUnitKgBtn = document.getElementById('global-unit-kg');
+      const globalUnitLbsBtn = document.getElementById('global-unit-lbs');
+
+      const btnBackupMenu = document.getElementById('btn-backup-menu');
+      const backupMenuEl = document.getElementById('backup-menu');
+      const btnExportJson = document.getElementById('btn-export-json');
+      const btnImportJson = document.getElementById('btn-import-json');
+      const importFileInput = document.getElementById('import-file-input');
+
+      const modalEl = document.getElementById('workout-modal');
+      const btnCloseModal = document.getElementById('btn-close-modal');
+      const modalDateTitleEl = document.getElementById('modal-date-title');
+
+      const workoutTypeBtns = document.querySelectorAll('.type-pill');
+      const btnClearDay = document.getElementById('btn-clear-day');
+      const selectTypePromptEl = document.getElementById('select-type-prompt');
+      const exerciseFormEl = document.getElementById('exercise-form');
+      const activeTypePillEl = document.getElementById('active-type-pill');
+
+      const inputExercise = document.getElementById('input-exercise');
+      const exerciseSuggestionsEl = document.getElementById('exercise-suggestions');
+      const inputReps = document.getElementById('input-reps');
+      const inputWeight = document.getElementById('input-weight');
+      const formUnitToggleBtn = document.getElementById('form-unit-toggle');
+      const weightUnitSuffixEl = document.getElementById('weight-unit-suffix');
+
+      const dayExerciseSummaryEl = document.getElementById('day-exercise-summary');
+      const loggedExercisesListEl = document.getElementById('logged-exercises-list');
+
+      const toastEl = document.getElementById('toast');
+      const toastMessageEl = document.getElementById('toast-message');
+
+      // ============================================================
+      // 4. Haptics, Helpers & Storage Migration
+      // ============================================================
+      function haptic(ms = 12) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(ms);
+        } catch (_) {}
+      }
+
+      function generateId(prefix = 'id') {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function normalizeWorkoutType(type) {
+        if (type === 'fullbody') return 'full_body';
+        return WORKOUT_TYPES[type] ? type : 'full_body';
+      }
+
+      function parseNumericInput(raw, isFloat) {
+        const cleaned = String(raw || '').replace(',', '.').trim();
+        if (cleaned === '') return '';
+        const val = isFloat ? parseFloat(cleaned) : parseInt(cleaned, 10);
+        return !isNaN(val) && val >= 0 ? val : NaN;
+      }
+
+      function migrateDataObject(parsed) {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        const result = {};
+
+        Object.keys(parsed).forEach((dateKey) => {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+          const record = parsed[dateKey];
+
+          // Legacy Format 1: Flat array of exercise entries
+          if (Array.isArray(record)) {
+            if (record.length === 0) return;
+            const dayType = normalizeWorkoutType(record[0].type);
+            const grouped = new Map();
+
+            record.forEach((item) => {
+              const exName = String(item.exercise || item.name || 'Exercise').trim();
+              const key = exName.toLowerCase();
+              if (!grouped.has(key)) {
+                grouped.set(key, { id: item.id || generateId('ex'), name: exName, sets: [] });
+              }
+              grouped.get(key).sets.push({
+                id: generateId('set'),
+                reps: item.reps !== undefined ? item.reps : '',
+                weight: item.weight !== undefined ? item.weight : '',
+              });
+            });
+
+            result[dateKey] = { type: dayType, exercises: Array.from(grouped.values()) };
+          }
+          // Grouped object format (also migrates flat exercises inside exercises array)
+          else if (record && typeof record === 'object') {
+            const normalizedType = normalizeWorkoutType(record.type);
+            const rawExercises = Array.isArray(record.exercises) ? record.exercises : [];
+            const normalizedExercises = [];
+            const seen = new Map();
+
+            rawExercises.forEach((ex) => {
+              const exName = String(ex.name || ex.exercise || 'Exercise').trim();
+              const key = exName.toLowerCase();
+
+              if (Array.isArray(ex.sets)) {
+                const cleanSets = ex.sets.map((s) => ({
+                  id: s.id || generateId('set'),
+                  reps: s.reps !== undefined ? s.reps : '',
+                  weight: s.weight !== undefined ? s.weight : '',
+                }));
+                if (cleanSets.length > 0) {
+                  normalizedExercises.push({
+                    id: ex.id || generateId('ex'),
+                    name: exName,
+                    sets: cleanSets,
+                  });
+                }
+              } else {
+                if (!seen.has(key)) {
+                  const created = { id: ex.id || generateId('ex'), name: exName, sets: [] };
+                  seen.set(key, created);
+                  normalizedExercises.push(created);
+                }
+                seen.get(key).sets.push({
+                  id: generateId('set'),
+                  reps: ex.reps !== undefined ? ex.reps : '',
+                  weight: ex.weight !== undefined ? ex.weight : '',
+                });
+              }
+            });
+
+            if (normalizedExercises.length > 0) {
+              result[dateKey] = { type: normalizedType, exercises: normalizedExercises };
+            }
+          }
+        });
+
+        return result;
+      }
+
+      function loadAndMigrateWorkouts() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.WORKOUTS);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          const migrated = migrateDataObject(parsed);
+          localStorage.setItem(STORAGE_KEYS.WORKOUTS, JSON.stringify(migrated));
+          return migrated;
+        } catch (err) {
+          console.error('Load error:', err);
+          return {};
+        }
+      }
+
+      function saveWorkouts() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.WORKOUTS, JSON.stringify(workoutsData));
+        } catch (err) {
+          console.error('Save error:', err);
+          showToast('Storage error: could not save');
+        }
+      }
+
+      function loadUnitPreference() {
+        try {
+          return localStorage.getItem(STORAGE_KEYS.UNIT) === 'lbs' ? 'lbs' : 'kg';
+        } catch (_) {
+          return 'kg';
+        }
+      }
+
+      function setUnitPreference(unit) {
+        preferredUnit = unit;
+        try {
+          localStorage.setItem(STORAGE_KEYS.UNIT, unit);
+        } catch (_) {}
+        haptic(10);
+        updateUnitUI();
+        if (selectedDateKey && modalEl.classList.contains('open')) {
+          renderDayExercises();
+        }
+        if (activeTab === 'stats') {
+          renderStatsView();
+        }
+      }
+
+      function formatNum(val, maxDecimals = 1) {
+        const num = Number(val);
+        if (!isFinite(num)) return '0';
+        const factor = Math.pow(10, maxDecimals);
+        const rounded = Math.round(num * factor) / factor;
+        return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+      }
+
+      function formatCompactNum(val) {
+        const num = Number(val);
+        if (!isFinite(num)) return '0';
+        if (num >= 1000000) return `${formatNum(num / 1000000, 1)}M`;
+        if (num >= 10000) return `${formatNum(num / 1000, 1)}k`;
+        return formatNum(num, 1);
+      }
+
+      function formatShortDate(dateKey) {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        });
+      }
+
+      function formatDateKey(y, m, d) {
+        return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      function getTodayKey() {
+        return formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+      }
+
+      function formatReadableDate(dateKey) {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        });
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      function showToast(msg) {
+        toastMessageEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function getDayTotalSets(dayData) {
+        if (!dayData || !Array.isArray(dayData.exercises)) return 0;
+        return dayData.exercises.reduce((sum, ex) => sum + (ex.sets ? ex.sets.length : 0), 0);
+      }
+
+      function updateExerciseDatalist() {
+        const namesMap = new Map();
+        Object.values(workoutsData).forEach((day) => {
+          if (!day || !Array.isArray(day.exercises)) return;
+          day.exercises.forEach((ex) => {
+            const trimmed = (ex.name || '').trim();
+            if (trimmed) namesMap.set(trimmed.toLowerCase(), trimmed);
+          });
+        });
+
+        const sorted = Array.from(namesMap.values()).sort((a, b) => a.localeCompare(b));
+        exerciseSuggestionsEl.innerHTML = sorted
+          .map((name) => `<option value="${escapeHtml(name)}"></option>`)
+          .join('');
+      }
+
+      // ============================================================
+      // 7. Statistics & Trends Analytics + Inline SVG Charting
+      // ============================================================
+      function switchTab(tab) {
+        if (tab === activeTab) return;
+        haptic(10);
+        activeTab = tab;
+
+        const isStats = tab === 'stats';
+        calendarViewEl.classList.toggle('hidden', isStats);
+        monthlySummaryBarEl.classList.toggle('hidden', isStats);
+        statsViewEl.classList.toggle('hidden', !isStats);
+
+        navCalendarBtn.classList.toggle('active', !isStats);
+        navStatsBtn.classList.toggle('active', isStats);
+        navCalendarBtn.setAttribute('aria-current', isStats ? 'false' : 'page');
+        navStatsBtn.setAttribute('aria-current', isStats ? 'page' : 'false');
+
+        if (isStats) {
+          renderStatsView();
+        } else {
+          renderCalendar();
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      function computeExerciseAnalytics() {
+        const sortedDates = Object.keys(workoutsData)
+          .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+          .sort();
+
+        let totalWorkouts = 0;
+        let totalSets = 0;
+        let totalVolume = 0;
+        const exerciseMap = new Map();
+
+        sortedDates.forEach((dateKey) => {
+          const day = workoutsData[dateKey];
+          if (!day || !Array.isArray(day.exercises) || day.exercises.length === 0) return;
+
+          const dayType = normalizeWorkoutType(day.type);
+          let dayHasValidSet = false;
+
+          day.exercises.forEach((ex) => {
+            const displayName = String(ex.name || '').trim();
+            if (!displayName || !Array.isArray(ex.sets)) return;
+
+            const validSets = [];
+            ex.sets.forEach((s) => {
+              const r = parseFloat(s.reps);
+              const w = parseFloat(s.weight);
+              const cleanReps = !isNaN(r) && r > 0 ? r : 0;
+              const cleanWeight = !isNaN(w) && w >= 0 ? w : 0;
+              if (cleanReps > 0 || cleanWeight > 0) {
+                validSets.push({ reps: cleanReps, weight: cleanWeight });
+              }
+            });
+
+            if (validSets.length === 0) return;
+            dayHasValidSet = true;
+
+            const normKey = displayName.toLowerCase();
+            if (!exerciseMap.has(normKey)) {
+              exerciseMap.set(normKey, {
+                key: normKey,
+                name: displayName,
+                types: new Set(),
+                sessions: [],
+              });
+            }
+
+            const entry = exerciseMap.get(normKey);
+            entry.name = displayName; // Keep most recently used casing
+            entry.types.add(dayType);
+
+            // Find Top Set: highest weight; tie-break highest reps
+            let topSet = validSets[0];
+            let maxReps = 0;
+            let sessionTotalReps = 0;
+            let sessionVolume = 0;
+            let sessionEst1RM = 0;
+
+            validSets.forEach((s) => {
+              if (s.weight > topSet.weight || (s.weight === topSet.weight && s.reps > topSet.reps)) {
+                topSet = s;
+              }
+              if (s.reps > maxReps) maxReps = s.reps;
+              sessionTotalReps += s.reps;
+              sessionVolume += s.weight * s.reps;
+
+              const e1rm = s.weight > 0
+                ? (s.reps <= 1 ? s.weight : s.weight * (1 + s.reps / 30))
+                : 0;
+              if (e1rm > sessionEst1RM) sessionEst1RM = e1rm;
+            });
+
+            totalSets += validSets.length;
+            totalVolume += sessionVolume;
+
+            entry.sessions.push({
+              date: dateKey,
+              shortDate: formatShortDate(dateKey),
+              topWeight: topSet.weight,
+              topWeightReps: topSet.reps,
+              maxReps,
+              totalReps: sessionTotalReps,
+              totalVolume: Math.round(sessionVolume * 10) / 10,
+              est1RM: Math.round(sessionEst1RM * 10) / 10,
+              sets: validSets,
+              workoutType: dayType,
+            });
+          });
+
+          if (dayHasValidSet) totalWorkouts += 1;
+        });
+
+        // Finalize per-exercise summary metrics
+        const exercises = Array.from(exerciseMap.values()).map((ex) => {
+          let bestWeight = -1;
+          let bestWeightReps = 0;
+          let best1RM = 0;
+
+          ex.sessions.forEach((s) => {
+            if (s.topWeight > bestWeight || (s.topWeight === bestWeight && s.topWeightReps > bestWeightReps)) {
+              bestWeight = s.topWeight;
+              bestWeightReps = s.topWeightReps;
+            }
+            if (s.est1RM > best1RM) best1RM = s.est1RM;
+          });
+
+          const first = ex.sessions[0];
+          const latest = ex.sessions[ex.sessions.length - 1];
+          const weightDelta = Math.round((latest.topWeight - first.topWeight) * 10) / 10;
+          const repsDelta = Math.round((latest.topWeightReps - first.topWeightReps) * 10) / 10;
+
+          return {
+            ...ex,
+            typesList: Array.from(ex.types),
+            bestWeight: bestWeight < 0 ? 0 : bestWeight,
+            bestWeightReps,
+            best1RM,
+            weightDelta,
+            repsDelta,
+            latestDate: latest.date,
+          };
+        });
+
+        // Sort by most recently logged exercise first
+        exercises.sort((a, b) => b.latestDate.localeCompare(a.latestDate) || a.name.localeCompare(b.name));
+
+        return {
+          kpis: {
+            totalWorkouts,
+            totalExercises: exercises.length,
+            totalSets,
+            totalVolume: Math.round(totalVolume * 10) / 10,
+          },
+          exercises,
+        };
+      }
+
+      function computeAxisRange(values) {
+        const clean = values.filter((v) => isFinite(v));
+        if (clean.length === 0) return { min: 0, max: 10 };
+        let minVal = Math.min(...clean);
+        let maxVal = Math.max(...clean);
+
+        if (minVal === maxVal) {
+          if (minVal === 0) return { min: 0, max: 10 };
+          const pad = Math.max(2, minVal * 0.15);
+          return { min: Math.max(0, minVal - pad), max: maxVal + pad };
+        }
+
+        const span = maxVal - minVal;
+        const pad = span * 0.14;
+        return {
+          min: Math.max(0, minVal - pad),
+          max: maxVal + pad,
+        };
+      }
+
+      function buildExerciseChartSvg(exData, metric, selectedIdx) {
+        const sessions = exData.sessions;
+        const count = sessions.length;
+        const isDual = metric === 'weight_reps';
+
+        const W = 360;
+        const H = 192;
+        const padTop = 16;
+        const padBottom = 30;
+        const padLeft = 44;
+        const padRight = isDual ? 38 : 16;
+        const plotW = W - padLeft - padRight;
+        const plotH = H - padTop - padBottom;
+
+        const getX = (i) => (count === 1 ? padLeft + plotW / 2 : padLeft + (i / (count - 1)) * plotW);
+
+        // Primary series
+        const primaryValues = sessions.map((s) => {
+          if (metric === 'e1rm') return s.est1RM;
+          if (metric === 'volume') return s.totalVolume;
+          return s.topWeight;
+        });
+        const pRange = computeAxisRange(primaryValues);
+        const getPY = (val) => {
+          const ratio = (val - pRange.min) / (pRange.max - pRange.min || 1);
+          return padTop + plotH - ratio * plotH;
+        };
+
+        // Secondary series (Reps in weight_reps mode)
+        const secValues = isDual ? sessions.map((s) => s.topWeightReps) : [];
+        const sRange = isDual ? computeAxisRange(secValues) : { min: 0, max: 10 };
+        const getSY = (val) => {
+          const ratio = (val - sRange.min) / (sRange.max - sRange.min || 1);
+          return padTop + plotH - ratio * plotH;
+        };
+
+        const primaryColor = metric === 'e1rm' ? '#f59e0b' : metric === 'volume' ? '#a855f7' : '#818cf8';
+        const secColor = '#34d399';
+        const gradId = `grad_${exData.key.replace(/[^a-z0-9]/g, '_')}_${metric}`;
+
+        // Horizontal gridlines & Y-axis ticks (4 steps)
+        let gridHtml = '';
+        const steps = 3;
+        for (let i = 0; i <= steps; i++) {
+          const frac = i / steps;
+          const y = padTop + plotH - frac * plotH;
+          const pTick = pRange.min + frac * (pRange.max - pRange.min);
+          const pLabel = metric === 'volume' ? formatCompactNum(pTick) : formatNum(pTick, pTick < 10 ? 1 : 0);
+
+          gridHtml += `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${W - padRight}" y2="${y.toFixed(1)}" stroke="#27272a" stroke-width="1" />`;
+          gridHtml += `<text x="${padLeft - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#71717a" font-size="9.5" font-weight="600">${pLabel}</text>`;
+
+          if (isDual) {
+            const sTick = sRange.min + frac * (sRange.max - sRange.min);
+            const sLabel = formatNum(sTick, 0);
+            gridHtml += `<text x="${W - padRight + 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="start" fill="#34d399" font-size="9.5" font-weight="600" opacity="0.85">${sLabel}</text>`;
+          }
+        }
+
+        // X-axis date labels (intelligently thinned to max 5)
+        let xLabelsHtml = '';
+        const maxLabels = 5;
+        const labelIndices = new Set();
+        if (count <= maxLabels) {
+          for (let i = 0; i < count; i++) labelIndices.add(i);
+        } else {
+          for (let i = 0; i < maxLabels; i++) {
+            labelIndices.add(Math.round((i * (count - 1)) / (maxLabels - 1)));
+          }
+        }
+        labelIndices.forEach((idx) => {
+          const x = getX(idx);
+          xLabelsHtml += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#71717a" font-size="9.5" font-weight="600">${escapeHtml(sessions[idx].shortDate)}</text>`;
+        });
+
+        // Primary path & area gradient
+        let primaryPathHtml = '';
+        if (count > 1) {
+          const pts = primaryValues.map((v, i) => `${getX(i).toFixed(1)},${getPY(v).toFixed(1)}`);
+          const lineD = `M ${pts.join(' L ')}`;
+          const areaD = `${lineD} L ${getX(count - 1).toFixed(1)},${(padTop + plotH).toFixed(1)} L ${getX(0).toFixed(1)},${(padTop + plotH).toFixed(1)} Z`;
+          primaryPathHtml = `
+            <path d="${areaD}" fill="url(#${gradId})" />
+            <path d="${lineD}" fill="none" stroke="${primaryColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          `;
+        }
+
+        // Secondary dashed path (Reps)
+        let secPathHtml = '';
+        if (isDual && count > 1) {
+          const sPts = secValues.map((v, i) => `${getX(i).toFixed(1)},${getSY(v).toFixed(1)}`);
+          secPathHtml = `<path d="M ${sPts.join(' L ')}" fill="none" stroke="${secColor}" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" />`;
+        }
+
+        // Vertical crosshair for selected point
+        const selX = getX(selectedIdx);
+        const crosshairHtml = `<line x1="${selX.toFixed(1)}" y1="${padTop}" x2="${selX.toFixed(1)}" y2="${padTop + plotH}" stroke="#6366f1" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7" />`;
+
+        // Data points + generous touch hit targets
+        let pointsHtml = '';
+        for (let i = 0; i < count; i++) {
+          const x = getX(i);
+          const py = getPY(primaryValues[i]);
+          const isSel = i === selectedIdx;
+
+          if (isDual) {
+            const sy = getSY(secValues[i]);
+            pointsHtml += `<circle cx="${x.toFixed(1)}" cy="${sy.toFixed(1)}" r="${isSel ? 4.5 : 3}" fill="${isSel ? secColor : '#09090b'}" stroke="${secColor}" stroke-width="2" />`;
+          }
+
+          pointsHtml += `<circle cx="${x.toFixed(1)}" cy="${py.toFixed(1)}" r="${isSel ? 5.5 : 3.5}" fill="${isSel ? primaryColor : '#09090b'}" stroke="${primaryColor}" stroke-width="2.2" />`;
+          pointsHtml += `<circle class="chart-hit-target" cx="${x.toFixed(1)}" cy="${py.toFixed(1)}" r="14" fill="transparent" data-ex-key="${escapeHtml(exData.key)}" data-idx="${i}" />`;
+        }
+
+        return `
+          <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(exData.name)} progress chart">
+            <defs>
+              <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${primaryColor}" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="${primaryColor}" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            ${gridHtml}
+            ${xLabelsHtml}
+            ${crosshairHtml}
+            ${primaryPathHtml}
+            ${secPathHtml}
+            ${pointsHtml}
+          </svg>
+        `;
+      }
+
+      function renderSessionInspectorHtml(exData, sessionIdx) {
+        const s = exData.sessions[sessionIdx] || exData.sessions[exData.sessions.length - 1];
+        const topLabel = s.topWeight > 0
+          ? `${formatNum(s.topWeight)} ${preferredUnit} &times; ${formatNum(s.topWeightReps, 0)}`
+          : `BW &times; ${formatNum(s.topWeightReps, 0)}`;
+        const setsStr = s.sets
+          .map((st) => (st.weight > 0 ? `${formatNum(st.weight)}&times;${formatNum(st.reps, 0)}` : `BW&times;${formatNum(st.reps, 0)}`))
+          .join(' &bull; ');
+
+        return `
+          <div class="inspector-top">
+            <span class="inspector-date">${escapeHtml(s.shortDate)}</span>
+            <span class="inspector-stats">Top: ${topLabel} &middot; 1RM: ${formatNum(s.est1RM)} ${preferredUnit} &middot; Vol: ${formatCompactNum(s.totalVolume)} ${preferredUnit}</span>
+          </div>
+          <div class="inspector-sets">Sets: ${setsStr}</div>
+        `;
+      }
+
+      function renderStatsView() {
+        const { kpis, exercises } = computeExerciseAnalytics();
+
+        kpiWorkoutsEl.textContent = kpis.totalWorkouts;
+        kpiExercisesEl.textContent = kpis.totalExercises;
+        kpiSetsEl.textContent = kpis.totalSets;
+        kpiVolumeEl.textContent = `${formatCompactNum(kpis.totalVolume)} ${preferredUnit}`;
+
+        const query = statsSearch.trim().toLowerCase();
+        const filtered = exercises.filter((ex) => {
+          const matchesCat = statsCategory === 'all' || ex.types.has(statsCategory);
+          const matchesQuery = !query || ex.name.toLowerCase().includes(query);
+          return matchesCat && matchesQuery;
+        });
+
+        if (exercises.length === 0) {
+          statsChartsContainerEl.innerHTML = `
+            <div class="empty-stats-card">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              <p>No exercises logged yet. Log your first workout on the Calendar to automatically generate progress charts.</p>
+              <button type="button" class="btn-go-calendar" id="btn-empty-go-cal">Go to Calendar</button>
+            </div>
+          `;
+          const goBtn = document.getElementById('btn-empty-go-cal');
+          if (goBtn) goBtn.addEventListener('click', () => switchTab('calendar'));
+          return;
+        }
+
+        if (filtered.length === 0) {
+          statsChartsContainerEl.innerHTML = `
+            <div class="empty-stats-card">
+              <p>No exercises match your current search or category filter.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+
+        filtered.forEach((ex) => {
+          const maxIdx = ex.sessions.length - 1;
+          let selIdx = selectedChartPoints[ex.key];
+          if (selIdx === undefined || selIdx < 0 || selIdx > maxIdx) {
+            selIdx = maxIdx;
+            selectedChartPoints[ex.key] = selIdx;
+          }
+
+          const badgesHtml = ex.typesList
+            .map((t) => {
+              const cfg = WORKOUT_TYPES[t];
+              return cfg ? `<span class="day-badge ${cfg.badgeClass}"><span class="dot ${cfg.dotClass}"></span>${cfg.label}</span>` : '';
+            })
+            .join('');
+
+          const bestWeightLabel = ex.bestWeight > 0
+            ? `${formatNum(ex.bestWeight)} ${preferredUnit} &times; ${formatNum(ex.bestWeightReps, 0)}`
+            : `BW &times; ${formatNum(ex.bestWeightReps, 0)}`;
+
+          let deltaLabel = '&mdash;';
+          let deltaClass = 'delta-neutral';
+          if (ex.sessions.length > 1) {
+            if (ex.weightDelta !== 0) {
+              const sign = ex.weightDelta > 0 ? '+' : '';
+              deltaLabel = `${sign}${formatNum(ex.weightDelta)} ${preferredUnit}`;
+              deltaClass = ex.weightDelta > 0 ? 'delta-pos' : 'delta-neg';
+            } else if (ex.repsDelta !== 0) {
+              const sign = ex.repsDelta > 0 ? '+' : '';
+              deltaLabel = `${sign}${formatNum(ex.repsDelta, 0)} reps`;
+              deltaClass = ex.repsDelta > 0 ? 'delta-pos' : 'delta-neg';
+            } else {
+              deltaLabel = '0 change';
+            }
+          }
+
+          let legendHtml = '';
+          if (statsMetric === 'weight_reps') {
+            legendHtml = `
+              <div class="chart-legend">
+                <span class="chart-legend-item"><span class="legend-line-solid"></span>Weight (${preferredUnit})</span>
+                <span class="chart-legend-item"><span class="legend-line-dashed"></span>Reps</span>
+              </div>
+            `;
+          } else if (statsMetric === 'e1rm') {
+            legendHtml = `
+              <div class="chart-legend">
+                <span class="chart-legend-item"><span class="legend-line-solid" style="background:#f59e0b;"></span>Est. 1RM (${preferredUnit})</span>
+              </div>
+            `;
+          } else {
+            legendHtml = `
+              <div class="chart-legend">
+                <span class="chart-legend-item"><span class="legend-line-solid" style="background:#a855f7;"></span>Volume (${preferredUnit})</span>
+              </div>
+            `;
+          }
+
+          const card = document.createElement('article');
+          card.className = 'chart-card';
+          card.dataset.exKey = ex.key;
+
+          card.innerHTML = `
+            <div class="chart-card-head">
+              <div class="chart-title-wrap">
+                <h3 class="chart-title">${escapeHtml(ex.name)}</h3>
+                <div class="chart-badges">${badgesHtml}</div>
+              </div>
+              <span class="chart-session-count">${ex.sessions.length} ${ex.sessions.length === 1 ? 'session' : 'sessions'}</span>
+            </div>
+
+            <div class="chart-metrics-row">
+              <div class="chart-metric-pill">
+                <span class="chart-metric-k">Best Weight</span>
+                <span class="chart-metric-v">${bestWeightLabel}</span>
+              </div>
+              <div class="chart-metric-pill">
+                <span class="chart-metric-k">Best 1RM</span>
+                <span class="chart-metric-v">${formatNum(ex.best1RM)} ${preferredUnit}</span>
+              </div>
+              <div class="chart-metric-pill">
+                <span class="chart-metric-k">Progress</span>
+                <span class="chart-metric-v ${deltaClass}">${deltaLabel}</span>
+              </div>
+            </div>
+
+            ${legendHtml}
+
+            <div class="chart-svg-wrap" data-svg-container="${escapeHtml(ex.key)}">
+              ${buildExerciseChartSvg(ex, statsMetric, selIdx)}
+            </div>
+
+            ${ex.sessions.length === 1 ? '<div class="chart-single-hint">Log a 2nd session to see your trend line</div>' : ''}
+
+            <div class="session-inspector" data-inspector="${escapeHtml(ex.key)}">
+              ${renderSessionInspectorHtml(ex, selIdx)}
+            </div>
+          `;
+
+          frag.appendChild(card);
+        });
+
+        statsChartsContainerEl.innerHTML = '';
+        statsChartsContainerEl.appendChild(frag);
+      }
+
+      // ============================================================
+      // 8. Backup Export & Import (.json)
+      // ============================================================
+      function updateUnitUI() {
+        globalUnitKgBtn.classList.toggle('active', preferredUnit === 'kg');
+        globalUnitLbsBtn.classList.toggle('active', preferredUnit === 'lbs');
+        formUnitToggleBtn.textContent = `Unit: ${preferredUnit} (tap)`;
+        weightUnitSuffixEl.textContent = preferredUnit;
+      }
+
+      function renderMonthlySummary() {
+        const prefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-`;
+        let total = 0;
+        const counts = { chest: 0, back: 0, legs: 0, full_body: 0 };
+
+        Object.keys(workoutsData).forEach((key) => {
+          if (!key.startsWith(prefix)) return;
+          const day = workoutsData[key];
+          if (day && day.type && day.exercises && day.exercises.length > 0) {
+            total += 1;
+            if (counts[day.type] !== undefined) counts[day.type] += 1;
+          }
+        });
+
+        summaryTotalEl.textContent = total;
+        summaryChestEl.textContent = counts.chest;
+        summaryBackEl.textContent = counts.back;
+        summaryLegsEl.textContent = counts.legs;
+        summaryFullBodyEl.textContent = counts.full_body;
+      }
+
+      function renderCalendar() {
+        const firstDay = new Date(currentYear, currentMonth, 1);
+        const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+        const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0..Sun=6
+
+        calendarMonthYearEl.textContent = firstDay.toLocaleDateString('en-US', {
+          month: 'long',
+          year: 'numeric',
+        });
+
+        const todayKey = getTodayKey();
+        const frag = document.createDocumentFragment();
+
+        for (let i = 0; i < startOffset; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'day-cell empty';
+          frag.appendChild(empty);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateKey = formatDateKey(currentYear, currentMonth, d);
+          const dayData = workoutsData[dateKey];
+          const hasExercises = dayData && Array.isArray(dayData.exercises) && dayData.exercises.length > 0;
+          const isToday = dateKey === todayKey;
+          const isSelected = dateKey === selectedDateKey;
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = `day-cell${isSelected ? ' selected' : ''}`;
+          cell.dataset.date = dateKey;
+
+          const setCount = hasExercises ? getDayTotalSets(dayData) : 0;
+          let badgeHtml = '';
+          if (hasExercises && dayData.type && WORKOUT_TYPES[dayData.type]) {
+            const cfg = WORKOUT_TYPES[dayData.type];
+            badgeHtml = `
+              <div class="day-badge-wrap">
+                <span class="day-badge ${cfg.badgeClass}">
+                  <span class="dot ${cfg.dotClass}"></span>
+                  <span class="day-badge-label">${cfg.label}</span>
+                </span>
+              </div>
+            `;
+          }
+
+          cell.innerHTML = `
+            <div class="day-top">
+              <span class="day-num${isToday ? ' today' : ''}">${d}</span>
+              ${hasExercises ? `<span class="day-count">${setCount}s</span>` : ''}
+            </div>
+            ${badgeHtml}
+          `;
+
+          cell.addEventListener('click', () => openDateModal(dateKey));
+          frag.appendChild(cell);
+        }
+
+        const remainder = (startOffset + daysInMonth) % 7;
+        if (remainder !== 0) {
+          for (let i = 0; i < 7 - remainder; i++) {
+            const empty = document.createElement('div');
+            empty.className = 'day-cell empty';
+            frag.appendChild(empty);
+          }
+        }
+
+        calendarGridEl.innerHTML = '';
+        calendarGridEl.appendChild(frag);
+        renderMonthlySummary();
+      }
+
+      function changeMonth(delta) {
+        haptic(10);
+        currentMonth += delta;
+        if (currentMonth < 0) {
+          currentMonth = 11;
+          currentYear -= 1;
+        } else if (currentMonth > 11) {
+          currentMonth = 0;
+          currentYear += 1;
+        }
+        renderCalendar();
+      }
+
+      // ============================================================
+      // 6. Modal & Grouped Exercise Rendering
+      // ============================================================
+      function openDateModal(dateKey) {
+        haptic(10);
+        selectedDateKey = dateKey;
+        renamingExerciseId = null;
+        resetClearDayButton();
+        modalDateTitleEl.textContent = formatReadableDate(dateKey);
+
+        const dayData = workoutsData[dateKey];
+        setActiveWorkoutType(dayData && dayData.type ? dayData.type : null, false);
+
+        inputExercise.value = '';
+        inputReps.value = '';
+        inputWeight.value = '';
+
+        updateExerciseDatalist();
+        renderDayExercises();
+        renderCalendar();
+
+        modalEl.classList.add('open');
+        modalEl.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('modal-open');
+      }
+
+      function closeDateModal() {
+        modalEl.classList.remove('open');
+        modalEl.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('modal-open');
+        renamingExerciseId = null;
+        resetClearDayButton();
+      }
+
+      function resetClearDayButton() {
+        clearDayConfirmPending = false;
+        clearTimeout(clearDayTimeout);
+        btnClearDay.textContent = 'Clear Day';
+        btnClearDay.classList.remove('confirming');
+        const dayData = selectedDateKey ? workoutsData[selectedDateKey] : null;
+        if (dayData && dayData.exercises && dayData.exercises.length > 0) {
+          btnClearDay.classList.remove('hidden');
+        } else {
+          btnClearDay.classList.add('hidden');
+        }
+      }
+
+      function setActiveWorkoutType(type, persist = true) {
+        activeWorkoutType = type;
+
+        workoutTypeBtns.forEach((btn) => {
+          const btnType = btn.dataset.type;
+          const cfg = WORKOUT_TYPES[btnType];
+          btn.className = `type-pill${btnType === type ? ` ${cfg.activeClass}` : ''}`;
+        });
+
+        if (type && WORKOUT_TYPES[type]) {
+          const cfg = WORKOUT_TYPES[type];
+          selectTypePromptEl.classList.add('hidden');
+          exerciseFormEl.classList.remove('hidden');
+          activeTypePillEl.className = `day-badge ${cfg.badgeClass}`;
+          activeTypePillEl.innerHTML = `<span class="dot ${cfg.dotClass}"></span><span>${cfg.label}</span>`;
+
+          if (persist && selectedDateKey && workoutsData[selectedDateKey]) {
+            workoutsData[selectedDateKey].type = type;
+            saveWorkouts();
+            renderCalendar();
+          }
+        } else {
+          selectTypePromptEl.classList.remove('hidden');
+          exerciseFormEl.classList.add('hidden');
+        }
+
+        resetClearDayButton();
+      }
+
+      function renderDayExercises(focusTarget = null) {
+        const dayData = workoutsData[selectedDateKey];
+        const exercises = dayData && Array.isArray(dayData.exercises) ? dayData.exercises : [];
+        const totalSets = getDayTotalSets(dayData);
+
+        dayExerciseSummaryEl.textContent = `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'} · ${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`;
+        resetClearDayButton();
+
+        if (exercises.length === 0) {
+          loggedExercisesListEl.innerHTML = `<div class="empty-prompt">No exercises logged for this date yet.</div>`;
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+
+        exercises.forEach((ex) => {
+          const card = document.createElement('div');
+          card.className = 'exercise-card';
+          card.dataset.exerciseId = ex.id;
+
+          const isRenaming = renamingExerciseId === ex.id;
+          const headHtml = isRenaming
+            ? `
+              <div class="exercise-card-head">
+                <div class="rename-row">
+                  <input type="text" class="rename-input" data-rename-input="${ex.id}" value="${escapeHtml(ex.name)}" enterkeyhint="done" />
+                  <button type="button" class="btn-save-rename" data-action="save-rename" data-exercise-id="${ex.id}">Save</button>
+                </div>
+              </div>
+            `
+            : `
+              <div class="exercise-card-head">
+                <div class="exercise-name-wrap">
+                  <h4 class="exercise-name">${escapeHtml(ex.name)}</h4>
+                  <span class="exercise-set-badge">${ex.sets.length} ${ex.sets.length === 1 ? 'set' : 'sets'}</span>
+                </div>
+                <div class="card-head-actions">
+                  <button type="button" class="icon-action-btn" data-action="start-rename" data-exercise-id="${ex.id}" aria-label="Rename exercise">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 20h9"></path>
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                  </button>
+                  <button type="button" class="icon-action-btn danger" data-action="delete-exercise" data-exercise-id="${ex.id}" aria-label="Delete exercise">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                      <path d="M10 11v6"></path>
+                      <path d="M14 11v6"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+
+          const rowsHtml = ex.sets
+            .map(
+              (set, idx) => `
+              <div class="set-row" data-set-row="${set.id}">
+                <span class="set-num">Set ${idx + 1}</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  enterkeyhint="next"
+                  value="${set.reps}"
+                  placeholder="Reps"
+                  data-field="reps"
+                  data-exercise-id="${ex.id}"
+                  data-set-id="${set.id}"
+                  aria-label="Set ${idx + 1} reps"
+                  class="set-input"
+                />
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  enterkeyhint="done"
+                  value="${set.weight}"
+                  placeholder="Weight"
+                  data-field="weight"
+                  data-exercise-id="${ex.id}"
+                  data-set-id="${set.id}"
+                  aria-label="Set ${idx + 1} weight in ${preferredUnit}"
+                  class="set-input"
+                />
+                <button
+                  type="button"
+                  class="btn-del-set"
+                  data-action="delete-set"
+                  data-exercise-id="${ex.id}"
+                  data-set-id="${set.id}"
+                  aria-label="Delete set ${idx + 1}"
+                >&times;</button>
+              </div>
+            `
+            )
+            .join('');
+
+          card.innerHTML = `
+            ${headHtml}
+            <div class="sets-header">
+              <span>SET</span>
+              <span style="text-align:center;">REPS</span>
+              <span style="text-align:center;">WEIGHT (${preferredUnit})</span>
+              <span></span>
+            </div>
+            <div>${rowsHtml}</div>
+            <div class="card-footer">
+              <button type="button" class="btn-add-set" data-action="add-set" data-exercise-id="${ex.id}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Add Set
+              </button>
+            </div>
+          `;
+
+          frag.appendChild(card);
+        });
+
+        loggedExercisesListEl.innerHTML = '';
+        loggedExercisesListEl.appendChild(frag);
+
+        // Scroll into view & focus newly added set or rename input
+        if (focusTarget) {
+          if (focusTarget.type === 'set') {
+            const targetInput = loggedExercisesListEl.querySelector(
+              `input[data-field="reps"][data-exercise-id="${focusTarget.exerciseId}"][data-set-id="${focusTarget.setId}"]`
+            );
+            if (targetInput) {
+              targetInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              targetInput.focus();
+              targetInput.select();
+            }
+          } else if (focusTarget.type === 'rename') {
+            const renameInput = loggedExercisesListEl.querySelector(
+              `input[data-rename-input="${focusTarget.exerciseId}"]`
+            );
+            if (renameInput) {
+              renameInput.focus();
+              renameInput.select();
+            }
+          }
+        }
+      }
+
+      // ============================================================
+      // 7. Backup Export & Import (.json)
+      // ============================================================
+      function toggleBackupMenu(forceState) {
+        const isOpen = typeof forceState === 'boolean' ? forceState : !backupMenuEl.classList.contains('open');
+        backupMenuEl.classList.toggle('open', isOpen);
+        btnBackupMenu.setAttribute('aria-expanded', String(isOpen));
+      }
+
+      function exportBackupJson() {
+        haptic(12);
+        toggleBackupMenu(false);
+        const payload = {
+          app: 'workout-calendar',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          unit: preferredUnit,
+          workouts: workoutsData,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `workout-backup-${getTodayKey()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Backup exported');
+      }
+
+      function handleImportFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            const rawWorkouts = parsed && parsed.workouts ? parsed.workouts : parsed;
+            const migrated = migrateDataObject(rawWorkouts);
+
+            if (Object.keys(migrated).length === 0) {
+              showToast('No valid workouts found in file');
+              return;
+            }
+
+            // Merge imported days into current data (imported dates overwrite matching dates)
+            workoutsData = { ...workoutsData, ...migrated };
+            if (parsed && (parsed.unit === 'kg' || parsed.unit === 'lbs')) {
+              preferredUnit = parsed.unit;
+              localStorage.setItem(STORAGE_KEYS.UNIT, preferredUnit);
+              updateUnitUI();
+            }
+
+            saveWorkouts();
+            updateExerciseDatalist();
+            renderCalendar();
+            if (selectedDateKey && modalEl.classList.contains('open')) {
+              renderDayExercises();
+            }
+            if (activeTab === 'stats') {
+              renderStatsView();
+            }
+            haptic(16);
+            showToast(`Imported ${Object.keys(migrated).length} workout day(s)`);
+          } catch (err) {
+            console.error('Import error:', err);
+            showToast('Invalid JSON backup file');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // ============================================================
+      // 9. Event Listeners
+      // ============================================================
+      navCalendarBtn.addEventListener('click', () => switchTab('calendar'));
+      navStatsBtn.addEventListener('click', () => switchTab('stats'));
+
+      statsSearchInput.addEventListener('input', (e) => {
+        statsSearch = e.target.value;
+        renderStatsView();
+      });
+
+      statsCategoryBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          haptic(10);
+          statsCategory = btn.dataset.cat;
+          statsCategoryBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          renderStatsView();
+        });
+      });
+
+      statsMetricBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          haptic(10);
+          statsMetric = btn.dataset.metric;
+          statsMetricBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          renderStatsView();
+        });
+      });
+
+      // Tap / Click on any SVG Chart Data Point to inspect that session
+      statsChartsContainerEl.addEventListener('click', (e) => {
+        const hit = e.target.closest('.chart-hit-target');
+        if (!hit) return;
+        const exKey = hit.getAttribute('data-ex-key');
+        const idx = parseInt(hit.getAttribute('data-idx'), 10);
+        if (!exKey || isNaN(idx)) return;
+
+        haptic(8);
+        selectedChartPoints[exKey] = idx;
+
+        const { exercises } = computeExerciseAnalytics();
+        const ex = exercises.find((item) => item.key === exKey);
+        if (!ex) return;
+
+        const svgWrap = statsChartsContainerEl.querySelector(`[data-svg-container="${CSS.escape(exKey)}"]`);
+        const inspector = statsChartsContainerEl.querySelector(`[data-inspector="${CSS.escape(exKey)}"]`);
+        if (svgWrap) svgWrap.innerHTML = buildExerciseChartSvg(ex, statsMetric, idx);
+        if (inspector) inspector.innerHTML = renderSessionInspectorHtml(ex, idx);
+      });
+
+      btnPrevMonth.addEventListener('click', () => changeMonth(-1));
+      btnNextMonth.addEventListener('click', () => changeMonth(1));
+      btnToday.addEventListener('click', () => {
+        haptic(10);
+        currentYear = today.getFullYear();
+        currentMonth = today.getMonth();
+        renderCalendar();
+      });
+
+      // Horizontal Swipe Gestures on Calendar to Switch Months
+      let touchStartX = 0;
+      let touchStartY = 0;
+      calendarCardEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      calendarCardEl.addEventListener('touchend', (e) => {
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          changeMonth(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+
+      // Unit Toggles
+      globalUnitKgBtn.addEventListener('click', () => setUnitPreference('kg'));
+      globalUnitLbsBtn.addEventListener('click', () => setUnitPreference('lbs'));
+      formUnitToggleBtn.addEventListener('click', () => {
+        setUnitPreference(preferredUnit === 'kg' ? 'lbs' : 'kg');
+      });
+
+      // Backup Menu Events
+      btnBackupMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        haptic(10);
+        toggleBackupMenu();
+      });
+      document.addEventListener('click', (e) => {
+        if (!backupMenuEl.contains(e.target) && e.target !== btnBackupMenu) {
+          toggleBackupMenu(false);
+        }
+      });
+      btnExportJson.addEventListener('click', exportBackupJson);
+      btnImportJson.addEventListener('click', () => {
+        toggleBackupMenu(false);
+        importFileInput.value = '';
+        importFileInput.click();
+      });
+      importFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleImportFile(e.target.files[0]);
+        }
+      });
+
+      // Modal Close
+      btnCloseModal.addEventListener('click', closeDateModal);
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl) closeDateModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalEl.classList.contains('open')) closeDateModal();
+      });
+
+      // Workout Type Selection
+      workoutTypeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          haptic(12);
+          setActiveWorkoutType(btn.dataset.type, true);
+        });
+      });
+
+      // Clear Day (2-tap inline confirmation)
+      btnClearDay.addEventListener('click', () => {
+        if (!selectedDateKey) return;
+        haptic(12);
+        if (!clearDayConfirmPending) {
+          clearDayConfirmPending = true;
+          btnClearDay.textContent = 'Tap to Confirm';
+          btnClearDay.classList.add('confirming');
+          clearDayTimeout = setTimeout(resetClearDayButton, 3500);
+          return;
+        }
+        delete workoutsData[selectedDateKey];
+        saveWorkouts();
+        setActiveWorkoutType(null, false);
+        renderDayExercises();
+        renderCalendar();
+        showToast('Day cleared');
+      });
+
+      // Smooth keyboard flow on mobile (Next -> Next -> Done)
+      inputExercise.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          inputReps.focus();
+        }
+      });
+      inputReps.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          inputWeight.focus();
+        }
+      });
+
+      // Add Exercise Form Submit (Smart Grouping)
+      exerciseFormEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!selectedDateKey || !activeWorkoutType) return;
+
+        const name = inputExercise.value.trim();
+        const reps = parseNumericInput(inputReps.value, false);
+        const weight = parseNumericInput(inputWeight.value, true);
+
+        if (!name || reps === '' || isNaN(reps) || reps <= 0 || weight === '' || isNaN(weight) || weight < 0) {
+          showToast('Enter valid exercise, reps & weight');
+          return;
+        }
+
+        if (!workoutsData[selectedDateKey]) {
+          workoutsData[selectedDateKey] = { type: activeWorkoutType, exercises: [] };
+        } else {
+          workoutsData[selectedDateKey].type = activeWorkoutType;
+        }
+
+        const exercises = workoutsData[selectedDateKey].exercises;
+        const newSet = { id: generateId('set'), reps, weight };
+        const existing = exercises.find((ex) => ex.name.trim().toLowerCase() === name.toLowerCase());
+
+        if (existing) {
+          existing.sets.push(newSet);
+          showToast(`Added set to ${existing.name}`);
+        } else {
+          exercises.push({ id: generateId('ex'), name, sets: [newSet] });
+          showToast(`Added ${name}`);
+        }
+
+        haptic(12);
+        saveWorkouts();
+        updateExerciseDatalist();
+
+        inputExercise.value = '';
+        inputReps.value = '';
+        inputWeight.value = '';
+
+        renderDayExercises();
+        renderCalendar();
+      });
+
+      // Delegated Actions in Exercise Cards
+      loggedExercisesListEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn || !selectedDateKey || !workoutsData[selectedDateKey]) return;
+
+        const action = btn.dataset.action;
+        const exerciseId = btn.dataset.exerciseId;
+        const setId = btn.dataset.setId;
+        const exercises = workoutsData[selectedDateKey].exercises;
+        const ex = exercises.find((item) => item.id === exerciseId);
+        if (!ex) return;
+
+        if (action === 'add-set') {
+          haptic(12);
+          const prev = ex.sets[ex.sets.length - 1];
+          const newSet = {
+            id: generateId('set'),
+            reps: prev ? prev.reps : '',
+            weight: prev ? prev.weight : '',
+          };
+          ex.sets.push(newSet);
+          saveWorkouts();
+          renderDayExercises({ type: 'set', exerciseId: ex.id, setId: newSet.id });
+          renderCalendar();
+        } else if (action === 'delete-set') {
+          haptic(10);
+          ex.sets = ex.sets.filter((s) => s.id !== setId);
+          if (ex.sets.length === 0) {
+            workoutsData[selectedDateKey].exercises = exercises.filter((item) => item.id !== exerciseId);
+            if (workoutsData[selectedDateKey].exercises.length === 0) {
+              delete workoutsData[selectedDateKey];
+            }
+          }
+          saveWorkouts();
+          renderDayExercises();
+          renderCalendar();
+        } else if (action === 'delete-exercise') {
+          haptic(12);
+          workoutsData[selectedDateKey].exercises = exercises.filter((item) => item.id !== exerciseId);
+          if (workoutsData[selectedDateKey].exercises.length === 0) {
+            delete workoutsData[selectedDateKey];
+          }
+          saveWorkouts();
+          renderDayExercises();
+          renderCalendar();
+          showToast('Exercise removed');
+        } else if (action === 'start-rename') {
+          renamingExerciseId = exerciseId;
+          renderDayExercises({ type: 'rename', exerciseId });
+        } else if (action === 'save-rename') {
+          const input = loggedExercisesListEl.querySelector(`input[data-rename-input="${exerciseId}"]`);
+          const newName = input ? input.value.trim() : '';
+          if (newName) {
+            ex.name = newName;
+            saveWorkouts();
+            updateExerciseDatalist();
+            haptic(12);
+            showToast('Exercise renamed');
+          }
+          renamingExerciseId = null;
+          renderDayExercises();
+        }
+      });
+
+      loggedExercisesListEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.matches('input[data-rename-input]')) {
+          e.preventDefault();
+          const id = e.target.getAttribute('data-rename-input');
+          const saveBtn = loggedExercisesListEl.querySelector(`button[data-action="save-rename"][data-exercise-id="${id}"]`);
+          if (saveBtn) saveBtn.click();
+        }
+      });
+
+      // Inline Auto-Save for Set Reps & Weight
+      loggedExercisesListEl.addEventListener('input', (e) => {
+        if (!e.target.classList.contains('set-input')) return;
+        if (!selectedDateKey || !workoutsData[selectedDateKey]) return;
+
+        const field = e.target.dataset.field;
+        const ex = workoutsData[selectedDateKey].exercises.find((item) => item.id === e.target.dataset.exerciseId);
+        if (!ex) return;
+
+        const targetSet = ex.sets.find((s) => s.id === e.target.dataset.setId);
+        if (!targetSet) return;
+
+        const parsed = parseNumericInput(e.target.value, field === 'weight');
+        if (parsed === '' || !isNaN(parsed)) {
+          targetSet[field] = parsed;
+          saveWorkouts();
+        }
+      });
+
+      // ============================================================
+      // 9. Init
+      // ============================================================
+      updateUnitUI();
+      updateExerciseDatalist();
+      renderCalendar();
+    })();
+  </script>
+</body>
+</html>
